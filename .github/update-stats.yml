@@ -17,57 +17,138 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Draw stats card from the GitHub API
+      - name: Draw telemetry from the GitHub API
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LOGIN: ${{ github.repository_owner }}
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request
+          import math
+          from xml.sax.saxutils import escape as e
+          SANS="'Segoe UI',-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif"
+          MONO="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
+          W='#F1F5F9'; M='#9FB0CC'; MINT='#34D399'; SKY='#38BDF8'; VIO='#A78BFA'; AMB='#FBBF24'; LINE='#31467A'
+          def t(x,y,s,size=18,fill=W,weight=400,anchor='start',mono=False):
+              return f'<text x="{x}" y="{y}" font-family="{MONO if mono else SANS}" font-size="{size}" font-weight="{weight}" fill="{fill}" text-anchor="{anchor}">{e(str(s))}</text>'
+          def rect(x,y,w,h,rx=14,fill='url(#glass)',stroke='url(#edge)',extra=''):
+              return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{fill}" stroke="{stroke}" {extra}/>'
+          def path(d,stroke,sw=2,fill='none',extra=''):
+              return f'<path d="{d}" stroke="{stroke}" stroke-width="{sw}" fill="{fill}" stroke-linecap="round" stroke-linejoin="round" {extra}/>'
+          def dot(x,y,r,fill,extra=''): return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{fill}" {extra}/>'
+          def card(x,y,w,h,a):
+              """Frosted panel: soft shadow, translucent body, lit edge, accent line."""
+              return (f'<rect x="{x+4}" y="{y+10}" width="{w}" height="{h}" rx="18" fill="#000" opacity="0.28"/>'
+                      +rect(x,y,w,h,18,extra='stroke-width="1.5"')
+                      +path(f'M{x+2} {y+min(70,h*0.4)}V{y+18}Q{x+2} {y+2} {x+18} {y+2}H{x+w*0.55}','#FFFFFF',1,extra='opacity="0.22"')
+                      +path(f'M{x+w*0.3} {y+h}H{x+w*0.7}',a,3))
+          def solid(cx,cy,r,color,kind='cube',dur=9):
+              """A real rotating 3D solid: vertices are projected per frame and animated with SMIL."""
+              if kind=='cube':
+                  k=0.62
+                  V=[(x*k,y*k,z*k) for x in (-1,1) for y in (-1,1) for z in (-1,1)]
+                  F=[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]
+              else:
+                  V=[(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)]
+                  F=[(a,b,c) for a in (0,1) for b in (2,3) for c in (4,5)]
+              frames=[[] for _ in F]
+              for n in range(13):
+                  ry=n/12*math.pi/2; tx=0.5
+                  P=[]
+                  for x,y,z in V:
+                      x,z=x*math.cos(ry)+z*math.sin(ry), z*math.cos(ry)-x*math.sin(ry)
+                      y,z=y*math.cos(tx)-z*math.sin(tx), y*math.sin(tx)+z*math.cos(tx)
+                      s=r*3.6/(3.6-z)
+                      P.append((round(cx+x*s,1),round(cy+y*s,1)))
+                  for i,f in enumerate(F):
+                      frames[i].append('M'+'L'.join(f'{P[v][0]} {P[v][1]}' for v in f)+'Z')
+              out=f'<circle cx="{cx}" cy="{cy}" r="{r*1.5}" fill="url(#orb{[MINT,SKY,VIO,AMB].index(color)})"/>'
+              for fr in frames:
+                  out+=(f'<path d="{fr[0]}" fill="{color}" fill-opacity="0.16" stroke="{color}" stroke-width="1.6" stroke-linejoin="round">'
+                        f'<animate attributeName="d" dur="{dur}s" repeatCount="indefinite" values="{";".join(fr)}"/></path>')
+              return out
+          def fl(s,i=0): return f'<g class="f{i%4}">{s}</g>'
+          def svg(h,title,body):
+              orbs=''.join(f'<radialGradient id="orb{i}"><stop offset="0" stop-color="{c}" stop-opacity="0.34"/><stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient>' for i,c in enumerate([MINT,SKY,VIO,AMB]))
+              delays=''.join(f'.f{i}{{animation:fl 6s ease-in-out -{i*1.5}s infinite}}' for i in range(4))
+              return f'''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="{h}" viewBox="0 0 1200 {h}" role="img" aria-label="{e(title)}">
+          <title>{e(title)}</title>
+          <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#080D1C"/><stop offset="1" stop-color="#111B3A"/></linearGradient>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{MINT}"/><stop offset="0.5" stop-color="{SKY}"/><stop offset="1" stop-color="{VIO}"/></linearGradient>
+          <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.11"/><stop offset="0.45" stop-color="#fff" stop-opacity="0.045"/><stop offset="1" stop-color="#fff" stop-opacity="0.02"/></linearGradient>
+          <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.08"/><stop offset="1" stop-color="{SKY}" stop-opacity="0.35"/></linearGradient>
+          {orbs}
+          <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#5B74AC" opacity="0.28"/></pattern>
+          <clipPath id="frame"><rect width="1200" height="{h}" rx="22"/></clipPath>
+          </defs>
+          <style>.flow{{stroke-dasharray:6 8;animation:f 2.4s linear infinite}}@keyframes f{{to{{stroke-dashoffset:-28}}}}.pulse{{animation:p 3s ease-in-out infinite}}@keyframes p{{50%{{opacity:.35}}}}{delays}@keyframes fl{{50%{{transform:translateY(-6px)}}}}.drift{{animation:d 14s ease-in-out infinite}}@keyframes d{{50%{{transform:translate(50px,24px)}}}}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>
+          <g clip-path="url(#frame)">
+          <rect width="1200" height="{h}" fill="url(#bg)"/>
+          <g class="drift"><circle cx="160" cy="{h*0.8}" r="260" fill="url(#orb2)"/><circle cx="980" cy="{h*0.25}" r="300" fill="url(#orb1)"/><circle cx="600" cy="{h}" r="220" fill="url(#orb0)"/></g>
+          <rect width="1200" height="{h}" fill="url(#dots)"/>
+          </g>
+          <rect x="0.5" y="0.5" width="1199" height="{h-1}" rx="22" fill="none" stroke="{LINE}"/>
+          {body}
+          </svg>
+          '''
+          def head(s,color=SKY,kind='cube'):
+              return t(40,56,s,28,W,700)+'<rect x="40" y="70" width="72" height="4" rx="2" fill="url(#g)"/>'+solid(1130,50,30,color,kind)
+          from datetime import date
+          def nice(d): return date.fromisoformat(d).strftime('%d %b %Y')
+          def render(days, out='assets'):
+              """days: list of (iso_date, count, level 0-4), oldest first."""
+              total=sum(c for _,c,_ in days); active=sum(1 for _,c,_ in days if c)
+              best=max(c for _,c,_ in days)
+              run=[]; longest=[]
+              for d,c,_ in days:
+                  run=run+[d] if c else []
+                  if len(run)>len(longest): longest=run
+              cur=[]
+              tail=days if days[-1][1] else days[:-1]   # today may not have a commit yet
+              for d,c,_ in reversed(tail):
+                  if not c: break
+                  cur.insert(0,d)
+              span=f'{nice(days[0][0])} to {nice(days[-1][0])}'
+              rng=lambda r: f'{nice(r[0])} to {nice(r[-1])}' if r else 'Start one today'
 
-          query = """query($login:String!){ user(login:$login){
-            repositories(first:100, ownerAffiliations:OWNER, isFork:false, privacy:PUBLIC){
-              totalCount nodes{ stargazerCount } }
-            contributionsCollection{ contributionCalendar{
-              totalContributions weeks{ contributionDays{ contributionLevel weekday } } } } } }"""
+              b=head('GitHub telemetry',MINT)
+              for i,(v,l,a) in enumerate([(total,'contributions',MINT),(active,'active days',SKY),(best,'best single day',VIO)]):
+                  x=40+i*380
+                  b+=fl(card(x,96,360,104,a)+t(x+24,166,f'{v:,}',46,a,800)+t(x+336,160,l,18,M,400,'end'),i)
+              b+=card(40,224,1120,200,SKY)+t(64,256,span,16,M)
+              shade=['#1B2750','#14532D','#15803D','#22C55E','#86EFAC']
+              first=date.fromisoformat(days[0][0]); off=(first.weekday()+1)%7
+              for n,(_,_,lv) in enumerate(days):
+                  w,wd=divmod(n+off,7)
+                  if w<53: b+=f'<rect x="{64+w*20.2:.1f}" y="{268+wd*20}" width="16" height="16" rx="4" fill="{shade[lv]}"/>'
+              open(f'{out}/github-stats.svg','w').write(svg(448,f'GitHub telemetry, {span}: {total} contributions, {active} active days',b))
+
+              b=head('Contribution streak',AMB,'octa')
+              b+=fl(card(40,96,360,224,SKY)+t(220,200,f'{total:,}',64,SKY,800,'middle')+t(220,240,'Total contributions',20,W,600,'middle')+t(220,272,'in the last year',16,M,400,'middle'),1)
+              ring=(f'<circle cx="600" cy="180" r="60" fill="none" stroke="#24345C" stroke-width="7"/>'
+                    f'<circle cx="600" cy="180" r="60" fill="none" stroke="url(#g)" stroke-width="7" stroke-linecap="round" stroke-dasharray="110 267">'
+                    '<animateTransform attributeName="transform" type="rotate" from="0 600 180" to="360 600 180" dur="5s" repeatCount="indefinite"/></circle>')
+              flame=path('M600 100C612 112 616 120 612 128C608 136 592 136 588 128C585 120 592 116 594 108C598 112 600 112 600 100Z',AMB,2,AMB,'class="pulse"')
+              b+=fl(card(420,96,360,224,AMB)+ring+flame+t(600,198,len(cur),52,W,800,'middle')+t(600,276,'Current streak (days)',20,AMB,700,'middle')+t(600,302,rng(cur),15,M,400,'middle'),0)
+              b+=fl(card(800,96,360,224,VIO)+t(980,200,len(longest),64,VIO,800,'middle')+t(980,240,'Longest streak (days)',20,W,600,'middle')+t(980,272,rng(longest),16,M,400,'middle'),2)
+              open(f'{out}/streak.svg','w').write(svg(344,f'Contribution streak: current {len(cur)} days, longest {len(longest)} days in the last year',b))
+
+          import json, os, urllib.request
+          query = """query($login:String!){ user(login:$login){ contributionsCollection{ contributionCalendar{
+            weeks{ contributionDays{ date contributionCount contributionLevel } } } } } }"""
           body = json.dumps({"query": query, "variables": {"login": os.environ["LOGIN"]}}).encode()
-          req = urllib.request.Request("https://api.github.com/graphql", body,
-                                       {"Authorization": "bearer " + os.environ["TOKEN"]})
+          req = urllib.request.Request("https://api.github.com/graphql", body, {"Authorization": "bearer " + os.environ["TOKEN"]})
           data = json.load(urllib.request.urlopen(req, timeout=30))
           if data.get("errors"):
               raise SystemExit(data["errors"])
-          user = data["data"]["user"]
-          repos = user["repositories"]
-          cal = user["contributionsCollection"]["contributionCalendar"]
-
-          font = "font-family=\"'Segoe UI',Helvetica,Arial,sans-serif\""
-          def text(x, y, s, size, fill, weight=400):
-              return f'<text x="{x}" y="{y}" {font} font-size="{size}" font-weight="{weight}" fill="{fill}">{s}</text>'
-
-          out = ['<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380">',
-                 '<rect x="0.5" y="0.5" width="1199" height="379" rx="22" fill="#0B1126" stroke="#24345C"/>',
-                 text(40, 56, "GitHub activity", 28, "#F1F5F9", 700),
-                 '<rect x="40" y="70" width="72" height="4" rx="2" fill="#38BDF8"/>']
-          stats = [(cal["totalContributions"], "contributions in the last year", "#34D399"),
-                   (repos["totalCount"], "public repositories", "#38BDF8"),
-                   (sum(r["stargazerCount"] for r in repos["nodes"]), "stars received", "#A78BFA")]
-          for i, (value, label, color) in enumerate(stats):
-              x = 40 + i * 380
-              out += [text(x, 132, f"{value:,}", 46, color, 800), text(x, 162, label, 18, "#9FB0CC")]
-
-          shade = {"NONE": "#17213F", "FIRST_QUARTILE": "#14532D", "SECOND_QUARTILE": "#15803D",
-                   "THIRD_QUARTILE": "#22C55E", "FOURTH_QUARTILE": "#86EFAC"}
-          for w, week in enumerate(cal["weeks"][-53:]):
-              for day in week["contributionDays"]:
-                  out.append(f'<rect x="{43 + w * 21}" y="{196 + day["weekday"] * 22}" width="17" height="17" rx="4" fill="{shade[day["contributionLevel"]]}"/>')
-          out.append("</svg>")
-          with open("assets/github-stats.svg", "w") as f:
-              f.write("\n".join(out))
+          LEVELS = ["NONE","FIRST_QUARTILE","SECOND_QUARTILE","THIRD_QUARTILE","FOURTH_QUARTILE"]
+          weeks = data["data"]["user"]["contributionsCollection"]["contributionCalendar"]["weeks"]
+          render([(d["date"], d["contributionCount"], LEVELS.index(d["contributionLevel"])) for w in weeks for d in w["contributionDays"]])
           PY
 
       - name: Commit if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/github-stats.svg
+          git add assets/github-stats.svg assets/streak.svg
           git diff --cached --quiet || (git commit -m "Update GitHub stats card" && git push)
