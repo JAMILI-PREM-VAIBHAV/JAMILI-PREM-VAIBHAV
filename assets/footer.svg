@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="250" viewBox="0 0 1200 250" role="img" aria-label="Let's build something useful. V S K Prem Vaibhav Jamili, premvaibhav0802@gmail.com.">
+<title>Let's build something useful. V S K Prem Vaibhav Jamili, premvaibhav0802@gmail.com.</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#080D1C"/><stop offset="1" stop-color="#111B3A"/></linearGradient>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34D399"/><stop offset="0.5" stop-color="#38BDF8"/><stop offset="1" stop-color="#A78BFA"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#38BDF8" stop-opacity="0.22"/><stop offset="1" stop-color="#38BDF8" stop-opacity="0"/></radialGradient>
+<pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#5B74AC" opacity="0.28"/></pattern>
+</defs>
+<style>.flow{stroke-dasharray:6 8;animation:f 2.4s linear infinite}@keyframes f{to{stroke-dashoffset:-28}}.pulse{animation:p 3s ease-in-out infinite}@keyframes p{50%{opacity:.35}}@media (prefers-reduced-motion:reduce){.flow,.pulse{animation:none}}</style>
+<rect width="1200" height="250" rx="22" fill="url(#bg)"/><rect width="1200" height="250" rx="22" fill="url(#dots)"/>
+<rect x="0.5" y="0.5" width="1199" height="249" rx="22" fill="none" stroke="#24345C"/>
+<circle cx="600" cy="130" r="340" fill="url(#glow)"/><path d="M0 205C200 150 380 240 600 200S1000 160 1200 205" stroke="#38BDF8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/><path d="M0 225C250 190 420 250 650 218S1000 200 1200 230" stroke="#A78BFA" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.35"/><text x="600" y="92" font-family="'Segoe UI',-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="40" font-weight="800" fill="#F1F5F9" text-anchor="middle" >Let's build something useful</text><text x="600" y="132" font-family="'Segoe UI',-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="22" font-weight="600" fill="#34D399" text-anchor="middle" >V S K Prem Vaibhav Jamili</text><text x="600" y="164" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="19" font-weight="400" fill="#9FB0CC" text-anchor="middle" >premvaibhav0802@gmail.com</text>
+</svg>
