@@ -1,0 +1,73 @@
+name: Update GitHub stats card
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  push:
+    paths:
+      - ".github/workflows/update-stats.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Draw stats card from the GitHub API
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LOGIN: ${{ github.repository_owner }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+
+          query = """query($login:String!){ user(login:$login){
+            repositories(first:100, ownerAffiliations:OWNER, isFork:false, privacy:PUBLIC){
+              totalCount nodes{ stargazerCount } }
+            contributionsCollection{ contributionCalendar{
+              totalContributions weeks{ contributionDays{ contributionLevel weekday } } } } } }"""
+          body = json.dumps({"query": query, "variables": {"login": os.environ["LOGIN"]}}).encode()
+          req = urllib.request.Request("https://api.github.com/graphql", body,
+                                       {"Authorization": "bearer " + os.environ["TOKEN"]})
+          data = json.load(urllib.request.urlopen(req, timeout=30))
+          if data.get("errors"):
+              raise SystemExit(data["errors"])
+          user = data["data"]["user"]
+          repos = user["repositories"]
+          cal = user["contributionsCollection"]["contributionCalendar"]
+
+          font = "font-family=\"'Segoe UI',Helvetica,Arial,sans-serif\""
+          def text(x, y, s, size, fill, weight=400):
+              return f'<text x="{x}" y="{y}" {font} font-size="{size}" font-weight="{weight}" fill="{fill}">{s}</text>'
+
+          out = ['<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380">',
+                 '<rect x="0.5" y="0.5" width="1199" height="379" rx="22" fill="#0B1126" stroke="#24345C"/>',
+                 text(40, 56, "GitHub activity", 28, "#F1F5F9", 700),
+                 '<rect x="40" y="70" width="72" height="4" rx="2" fill="#38BDF8"/>']
+          stats = [(cal["totalContributions"], "contributions in the last year", "#34D399"),
+                   (repos["totalCount"], "public repositories", "#38BDF8"),
+                   (sum(r["stargazerCount"] for r in repos["nodes"]), "stars received", "#A78BFA")]
+          for i, (value, label, color) in enumerate(stats):
+              x = 40 + i * 380
+              out += [text(x, 132, f"{value:,}", 46, color, 800), text(x, 162, label, 18, "#9FB0CC")]
+
+          shade = {"NONE": "#17213F", "FIRST_QUARTILE": "#14532D", "SECOND_QUARTILE": "#15803D",
+                   "THIRD_QUARTILE": "#22C55E", "FOURTH_QUARTILE": "#86EFAC"}
+          for w, week in enumerate(cal["weeks"][-53:]):
+              for day in week["contributionDays"]:
+                  out.append(f'<rect x="{43 + w * 21}" y="{196 + day["weekday"] * 22}" width="17" height="17" rx="4" fill="{shade[day["contributionLevel"]]}"/>')
+          out.append("</svg>")
+          with open("assets/github-stats.svg", "w") as f:
+              f.write("\n".join(out))
+          PY
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/github-stats.svg
+          git diff --cached --quiet || (git commit -m "Update GitHub stats card" && git push)
